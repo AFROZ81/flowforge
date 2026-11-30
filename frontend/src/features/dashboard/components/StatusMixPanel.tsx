@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { formatNumber, formatPercentage } from "@/lib/format";
 import DataSection from "@/components/ui/data-section";
 import SegmentBar from "@/components/ui/segment-bar";
+import EmptyStatePanel from "./EmptyStatePanel";
 
 import type { StatusMix } from "../types/dashboard.types";
 
@@ -52,17 +53,11 @@ export default function StatusMixPanel({ mix }: { mix: StatusMix }) {
         >
             <div className="space-y-2.5 px-3 py-3">
                 {mix.total === 0 ? (
-                    <div className="py-1">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-foreground/5 text-muted-foreground">
-                            <Layers className="size-3.5" strokeWidth={1.8} />
-                        </span>
-                        <p className="mt-2 text-sm font-medium text-foreground">
-                            No work items yet
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                            Status distribution will appear here as work is added.
-                        </p>
-                    </div>
+                    <EmptyStatePanel
+                        icon={Layers}
+                        title="No work items yet"
+                        description="Status distribution will appear here as work is added."
+                    />
                 ) : (
                     <>
                         <div className="flex items-end justify-between gap-3">

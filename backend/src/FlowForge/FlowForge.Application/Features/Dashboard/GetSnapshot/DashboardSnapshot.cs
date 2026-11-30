@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FlowForge.Application.Features.Dashboard.GetSnapshot;
 
 /// <summary>
@@ -7,29 +9,94 @@ namespace FlowForge.Application.Features.Dashboard.GetSnapshot;
 /// board response already renders them that way; sending numbers would make the
 /// frontend translate them back for no benefit.
 /// </summary>
+public enum DashboardRole
+{
+    Viewer,
+    Member,
+    Admin,
+    Owner
+}
+
 public sealed class DashboardSnapshot
 {
-    public required MyWorkSummary MyWork { get; init; }
+    public DashboardRole Role { get; init; }
 
-    public required IReadOnlyList<WorkItemBrief> MyOpenItems { get; init; }
+    public bool IsOwner { get; init; }
 
-    public required IReadOnlyList<ProjectHealth> ProjectHealth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MyWorkSummary? MyWork { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorkItemBrief>? MyOpenItems { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<ProjectHealth>? ProjectHealth { get; init; }
 
     /// <summary>Projects in the workspace, including any not shown in the top slice.</summary>
-    public int ProjectCount { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ProjectCount { get; init; }
 
-    public required IReadOnlyList<WorkloadMember> TeamWorkload { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorkloadMember>? TeamWorkload { get; init; }
 
-    public required StatusMix StatusMix { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StatusMix? StatusMix { get; init; }
 
-    public required PriorityMix PriorityMix { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PriorityMix? PriorityMix { get; init; }
 
-    public required IReadOnlyList<TrendPoint> Throughput { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<TrendPoint>? Throughput { get; init; }
 
-    public required IReadOnlyList<WorkItemBrief> RecentlyUpdated { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WorkItemBrief>? RecentlyUpdated { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorkspaceHealthSummary? WorkspaceHealth { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GovernanceSummary? Governance { get; init; }
 
     /// <summary>When this snapshot was built, so the page can say "updated 14:32" truthfully.</summary>
     public DateTime GeneratedAtUtc { get; init; }
+}
+
+public sealed class WorkspaceHealthSummary
+{
+    public int TotalProjects { get; init; }
+
+    public int ActiveProjects { get; init; }
+
+    public int TotalMembers { get; init; }
+
+    public int OverdueWorkItems { get; init; }
+
+    public int BlockedWorkItems { get; init; }
+
+    public int UnassignedOpenWorkItems { get; init; }
+
+    public int CompletedWorkItems { get; init; }
+
+    public int PendingInvitations { get; init; }
+}
+
+public sealed class GovernanceSummary
+{
+    public int TotalMembers { get; init; }
+
+    public int AdminCount { get; init; }
+
+    public string OwnerName { get; init; } = string.Empty;
+
+    public bool SingleAdminRisk { get; init; }
+
+    public int PendingInvitations { get; init; }
+
+    public int SensitiveEventsLast30Days { get; init; }
+
+    public int ArchivedProjects { get; init; }
+
+    public int ArchivedBoards { get; init; }
 }
 
 /// <summary>

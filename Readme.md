@@ -37,7 +37,7 @@ attachments, comments, watchers, a reminder and an activity history.
 | Item detail | Checklists, labels, attachments, comments, watchers, reminders for Active work items (all roles), activity history |
 | Boards | Five default columns, Admin-only create/edit/archive/delete, HTML5 drag-and-drop ordering, live board presence, keyboard-first navigation |
 | AI drafting | On-device AI turns a prompt into a title + two-sentence description (local, free, no API keys) — see [docs/AI-Drafting.md](docs/AI-Drafting.md) |
-| Dashboard | One composed snapshot: own workload, status mix, priority mix, project health, team workload, throughput, recent activity |
+| Dashboard | Role-aware snapshot: Viewer overview, Member personal work, Admin operations, and Owner governance; unauthorized sections are omitted by the API |
 | Reports | Work items, projects, team, labels, productivity + XLSX export |
 | Audit & webhooks | Typed audit trail (filterable) and outbound webhook subscriptions with HMAC-signed test delivery; automatic event publishing is not wired yet |
 | Realtime | Notification inbox, unread count, online presence, board roster — over one hub |
@@ -268,7 +268,7 @@ workspaces; the former anonymous options endpoint has been removed.
 | `/` landing | Signed-out intro; theme switch, links to sign in and register |
 | `/login` | One card, two faces. Invitation links open the original registration face with a validated invite token. The session token is kept in `sessionStorage` under `flowforge-auth` — survives a refresh, not a browser restart |
 | `/accept-invitation` | Legacy invitation links; signed-out visitors are redirected to the original registration face with the invite token |
-| **Dashboard** | Everything from **one** `GET /api/Dashboard`, timestamped and refreshable; a failed refresh keeps the last numbers with a warning. Panels: needs attention and my open work · status mix and priority mix · project health and team workload · throughput and recently updated |
+| **Dashboard** | Four role-specific layouts from one `GET /api/Dashboard`: Viewer read-only overview, Member personal execution, Admin workspace operations, and Owner governance. The API derives the role from the validated session and omits unauthorized data; a failed refresh keeps the last numbers with a warning |
 | **Projects** | Cards with an Active / Archived badge, colour, icon, board counts, recent activity. Create asks for name (unique per organization), key (derived, editable, unique per organization at the database level), colour, icon, description; edit and archive available, and archiving offers undo |
 | **Board** | The working surface — see below. Everyone viewing it shows in its presence strip |
 | Work item dialog | Fields and assignee, lifecycle actions, checklist, attachments, comments, watchers, reminder, activity history |
@@ -471,7 +471,7 @@ Recorded so nobody searches the code for a thing that does not exist.
 | Search is API-only | `GET /api/Search/workitems` exists; the command palette searches pages/actions rather than work items |
 | Typing indicators are backend-only | The client subscribes, but no UI invokes `StartTyping` / `StopTyping` |
 | `ReminderOverview` unused | The component is written; no page imports it — reminders are set in the item dialog |
-| CI | Backend (72 tests) and frontend unit suites (107 tests) exist, but no CI pipeline is configured |
+| CI | Backend (78 tests) and frontend unit suites (114 tests) exist, but no CI pipeline is configured |
 | AI cold start | First draft downloads the model (one-time, can take minutes); the 20 s deadline covers generation only — see [docs/AI-Drafting.md](docs/AI-Drafting.md) |
 | No Docker or Redis | Not started. Hosting is one MonsterASP.NET site serving API and SPA from the same origin — see [docs/Deployment.md](docs/Deployment.md) |
 

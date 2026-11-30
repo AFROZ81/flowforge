@@ -7,30 +7,27 @@ using FlowForge.Application.Interfaces;
 using FlowForge.Application.Services.Authentication;
 using FlowForge.Domain.Common.Enums;
 using FlowForge.Domain.Entities;
+using FlowForge.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace FlowForge.Application.Features.Dashboard.GetSnapshot;
 
 /// <summary>
-/// Builds the whole dashboard in a handful of database round-trips.
-///
-/// The endpoint it replaces issued six HTTP calls, and its overview handler
-/// alone ran eight separate COUNT queries over the same rows. Grouping once per
-/// dimension gives the same numbers from one pass each.
-///
-/// The visibility predicate and the <c>now</c> comparison are copied from the
-/// handlers being retired rather than re-derived, so a figure cannot quietly
-/// change meaning while the page around it is redesigned.
+/// Builds the signed-in user's role-specific dashboard in a handful of database
+/// round-trips. The role comes from the validated organization session; the
+/// client cannot request a more privileged snapshot.
 /// </summary>
 public sealed class GetDashboardSnapshotQueryHandler
     : IRequestHandler<GetDashboardSnapshotQuery, ApiResponse<DashboardSnapshot>>
 {
-    private const int MyOpenItemsCap = 100;
-    private const int ProjectHealthCap = 8;
-    private const int TeamWorkloadCap = 6;
-    private const int RecentlyUpdatedCap = 8;
-    private const int ThroughputDays = 14;
+        private const int MyOpenItemsCap = 100;
+        private const int ProjectHealthCap = 8;
+        private const int TeamWorkloadCap = 6;
+        private const int RecentlyUpdatedCap = 8;
+        private const int MinThroughputDays = 1;
+        private const int MaxThroughputDays = 90;
+        private const int GovernanceDays = 30;
 
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
@@ -53,6 +50,8 @@ public sealed class GetDashboardSnapshotQueryHandler
         var actor = _currentUser.User;
         var organizationId = actor.OrganizationId;
         var userId = actor.UserId;
+        var role = ResolveRole(actor.Role, actor.IsOwner);
+        var isAdmin = role is DashboardRole.Admin or DashboardRole.Owner;
 
         var now = DateTime.UtcNow;
         var weekLimit = now.AddDays(7);
@@ -77,15 +76,12 @@ public sealed class GetDashboardSnapshotQueryHandler
             Active = SumFor(workspaceGroups, WorkItemStatus.Active),
             Completed = SumFor(workspaceGroups, WorkItemStatus.Completed),
             Blocked = SumFor(workspaceGroups, WorkItemStatus.Blocked),
-
-            // The retired handler never counted a completed item as overdue.
-            // Grouping by status puts that exclusion here rather than in SQL.
             Overdue = workspaceGroups
                 .Where(x => x.Status != WorkItemStatus.Completed)
                 .Sum(x => x.Overdue)
         };
 
-        // ---- 1b. open work by priority, the dimension the status mix cannot see ----
+        // ---- 2. open work by priority ----
 
         var priorityGroups = await visible
             .Where(x => x.Status != WorkItemStatus.Completed)
@@ -102,58 +98,7 @@ public sealed class GetDashboardSnapshotQueryHandler
             Critical = SumFor(priorityGroups, WorkItemPriority.Critical)
         };
 
-        // ---- 2. the same shape, scoped to the signed-in user ----
-
-        var myGroups = await visible
-            .Where(x =>
-                x.AssigneeId == userId &&
-                x.Status != WorkItemStatus.Completed)
-            .GroupBy(x => x.Status)
-            .Select(g => new MyCount(
-                g.Key,
-                g.Count(),
-                g.Count(x => x.DueDate != null && x.DueDate < now),
-                g.Count(x =>
-                    x.DueDate != null &&
-                    x.DueDate >= now &&
-                    x.DueDate <= weekLimit)))
-            .ToListAsync(cancellationToken);
-
-        var myWork = new MyWorkSummary
-        {
-            Open = myGroups.Sum(x => x.Count),
-            Overdue = myGroups.Sum(x => x.Overdue),
-            DueSoon = myGroups.Sum(x => x.DueSoon),
-            Blocked = SumFor(myGroups, WorkItemStatus.Blocked)
-        };
-
-        // ---- 3. the list those figures count ----
-
-        var myOpenItems = await visible
-            .Where(x =>
-                x.AssigneeId == userId &&
-                x.Status != WorkItemStatus.Completed)
-            // Undated work last, then the nearest deadline, then the loudest.
-            .OrderBy(x => x.DueDate == null)
-            .ThenBy(x => x.DueDate)
-            .ThenByDescending(x => x.Priority)
-            .Take(MyOpenItemsCap)
-            .Select(x => new WorkItemBrief
-            {
-                Id = x.Id,
-                Title = x.Title,
-                Status = x.Status.ToString(),
-                Priority = x.Priority.ToString(),
-                DueDate = x.DueDate,
-                ProjectId = x.Column.Board.Project.Id,
-                ProjectName = x.Column.Board.Project.Name,
-                ProjectKey = x.Column.Board.Project.Key,
-                BoardId = x.Column.Board.Id,
-                BoardName = x.Column.Board.Name
-            })
-            .ToListAsync(cancellationToken);
-
-        // ---- 4. project health, risk first ----
+        // ---- 3. project health, shared by every dashboard role ----
 
         var projectRows = await _context.Projects
             .AsNoTracking()
@@ -167,14 +112,12 @@ public sealed class GetDashboardSnapshotQueryHandler
                 x.Key,
                 x.Color,
                 x.Icon,
-
                 x.Boards
                     .Where(b => !b.IsDeleted && !b.IsArchived)
                     .SelectMany(b => b.Columns)
                     .Where(c => !c.IsDeleted && !c.IsArchived)
                     .SelectMany(c => c.WorkItems)
                     .Count(w => !w.IsDeleted && !w.IsArchived),
-
                 x.Boards
                     .Where(b => !b.IsDeleted && !b.IsArchived)
                     .SelectMany(b => b.Columns)
@@ -184,7 +127,6 @@ public sealed class GetDashboardSnapshotQueryHandler
                         !w.IsDeleted &&
                         !w.IsArchived &&
                         w.Status == WorkItemStatus.Completed),
-
                 x.Boards
                     .Where(b => !b.IsDeleted && !b.IsArchived)
                     .SelectMany(b => b.Columns)
@@ -194,7 +136,6 @@ public sealed class GetDashboardSnapshotQueryHandler
                         !w.IsDeleted &&
                         !w.IsArchived &&
                         w.Status == WorkItemStatus.Blocked),
-
                 x.Boards
                     .Where(b => !b.IsDeleted && !b.IsArchived)
                     .SelectMany(b => b.Columns)
@@ -231,46 +172,7 @@ public sealed class GetDashboardSnapshotQueryHandler
             })
             .ToList();
 
-        // ---- 5 and 6. portfolio measures Reports already computes ----
-        //
-        // Sent through the bus rather than re-implemented here: two copies of the
-        // same grouping is how the dashboard and the reports page start disagreeing
-        // about one number.
-
-        var workload = await _mediator.Send(
-            new GetAssigneeSummaryQuery(),
-            cancellationToken);
-
-        var trends = await _mediator.Send(
-            new GetProductivityTrendsQuery { Days = ThroughputDays },
-            cancellationToken);
-
-        var teamWorkload = (workload.Data ?? [])
-            .OrderByDescending(x => x.Assigned)
-            .ThenBy(x => x.FullName, StringComparer.OrdinalIgnoreCase)
-            .Take(TeamWorkloadCap)
-            .Select(x => new WorkloadMember
-            {
-                UserId = x.UserId,
-                FullName = x.FullName,
-                Assigned = x.Assigned,
-                Active = x.Active,
-                Completed = x.Completed,
-                Blocked = x.Blocked,
-                Overdue = x.Overdue
-            })
-            .ToList();
-
-        var throughput = (trends.Data ?? [])
-            .Select(x => new TrendPoint
-            {
-                Date = x.Date,
-                Created = x.Created,
-                Completed = x.Completed
-            })
-            .ToList();
-
-        // ---- 7. recent movement across the workspace ----
+        // ---- 4. recent movement, shared by every dashboard role ----
 
         var recentlyUpdated = await visible
             .OrderByDescending(x => x.UpdatedAt ?? x.CreatedAt)
@@ -291,9 +193,207 @@ public sealed class GetDashboardSnapshotQueryHandler
             })
             .ToListAsync(cancellationToken);
 
+        // ---- 5. member-only personal work ----
+
+        MyWorkSummary? myWork = null;
+        IReadOnlyList<WorkItemBrief>? myOpenItems = null;
+
+        if (role == DashboardRole.Member)
+        {
+            var myGroups = await visible
+                .Where(x =>
+                    x.AssigneeId == userId &&
+                    x.Status != WorkItemStatus.Completed)
+                .GroupBy(x => x.Status)
+                .Select(g => new MyCount(
+                    g.Key,
+                    g.Count(),
+                    g.Count(x => x.DueDate != null && x.DueDate < now),
+                    g.Count(x =>
+                        x.DueDate != null &&
+                        x.DueDate >= now &&
+                        x.DueDate <= weekLimit)))
+                .ToListAsync(cancellationToken);
+
+            myWork = new MyWorkSummary
+            {
+                Open = myGroups.Sum(x => x.Count),
+                Overdue = myGroups.Sum(x => x.Overdue),
+                DueSoon = myGroups.Sum(x => x.DueSoon),
+                Blocked = SumFor(myGroups, WorkItemStatus.Blocked)
+            };
+
+            myOpenItems = await visible
+                .Where(x =>
+                    x.AssigneeId == userId &&
+                    x.Status != WorkItemStatus.Completed)
+                .OrderBy(x => x.DueDate == null)
+                .ThenBy(x => x.DueDate)
+                .ThenByDescending(x => x.Priority)
+                .Take(MyOpenItemsCap)
+                .Select(x => new WorkItemBrief
+                {
+                    Id = x.Id,
+                    Title = x.Title,
+                    Status = x.Status.ToString(),
+                    Priority = x.Priority.ToString(),
+                    DueDate = x.DueDate,
+                    ProjectId = x.Column.Board.Project.Id,
+                    ProjectName = x.Column.Board.Project.Name,
+                    ProjectKey = x.Column.Board.Project.Key,
+                    BoardId = x.Column.Board.Id,
+                    BoardName = x.Column.Board.Name
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        // ---- 6. throughput: personal for Member, workspace-wide for Admin/Owner ----
+
+        IReadOnlyList<TrendPoint>? throughput = null;
+
+        if (role != DashboardRole.Viewer)
+        {
+            var throughputDays = Math.Clamp(request.Days, MinThroughputDays, MaxThroughputDays);
+            var trends = await _mediator.Send(
+                new GetProductivityTrendsQuery
+                {
+                    Days = throughputDays,
+                    UserId = role == DashboardRole.Member ? userId : null
+                },
+                cancellationToken);
+
+            throughput = (trends.Data ?? [])
+                .Select(x => new TrendPoint
+                {
+                    Date = x.Date,
+                    Created = x.Created,
+                    Completed = x.Completed
+                })
+                .ToList();
+        }
+
+        // ---- 7. Admin/Owner operational data ----
+
+        IReadOnlyList<WorkloadMember>? teamWorkload = null;
+        WorkspaceHealthSummary? workspaceHealth = null;
+        GovernanceSummary? governance = null;
+        int? pendingInvitations = null;
+
+        if (isAdmin)
+        {
+            pendingInvitations = await _context.OrganizationInvitations
+                .AsNoTracking()
+                .CountAsync(
+                    x =>
+                        x.OrganizationId == organizationId &&
+                        !x.IsAccepted &&
+                        x.ExpiresAt > now,
+                    cancellationToken);
+
+            var unassignedOpenWorkItems = await visible
+                .CountAsync(
+                    x =>
+                        x.AssigneeId == null &&
+                        x.Status != WorkItemStatus.Completed,
+                    cancellationToken);
+
+            var totalProjects = await _context.Projects
+                .AsNoTracking()
+                .CountAsync(
+                    x => x.OrganizationId == organizationId && !x.IsDeleted,
+                    cancellationToken);
+
+            var memberCounts = await _context.OrganizationUsers
+                .AsNoTracking()
+                .Where(x => x.OrganizationId == organizationId)
+                .GroupBy(x => x.Role)
+                .Select(g => new { Role = g.Key, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+
+            var totalMembers = memberCounts.Sum(x => x.Count);
+            var adminCount = memberCounts
+                .Where(x => x.Role == UserRole.Admin)
+                .Sum(x => x.Count);
+
+            workspaceHealth = new WorkspaceHealthSummary
+            {
+                TotalProjects = totalProjects,
+                ActiveProjects = projectRows.Count,
+                TotalMembers = totalMembers,
+                OverdueWorkItems = statusMix.Overdue,
+                BlockedWorkItems = statusMix.Blocked,
+                UnassignedOpenWorkItems = unassignedOpenWorkItems,
+                CompletedWorkItems = statusMix.Completed,
+                PendingInvitations = pendingInvitations.Value
+            };
+
+            var workload = await _mediator.Send(
+                new GetAssigneeSummaryQuery(),
+                cancellationToken);
+
+            teamWorkload = (workload.Data ?? [])
+                .OrderByDescending(x => x.Assigned)
+                .ThenBy(x => x.FullName, StringComparer.OrdinalIgnoreCase)
+                .Take(TeamWorkloadCap)
+                .Select(x => new WorkloadMember
+                {
+                    UserId = x.UserId,
+                    FullName = x.FullName,
+                    Assigned = x.Assigned,
+                    Active = x.Active,
+                    Completed = x.Completed,
+                    Blocked = x.Blocked,
+                    Overdue = x.Overdue
+                })
+                .ToList();
+
+            if (role == DashboardRole.Owner)
+            {
+                var governanceStart = now.AddDays(-GovernanceDays);
+                var sensitiveEvents = await _context.AuditLogs
+                    .AsNoTracking()
+                    .CountAsync(
+                        x =>
+                            x.OrganizationId == organizationId &&
+                            x.IsSensitive &&
+                            x.CreatedAt >= governanceStart,
+                        cancellationToken);
+
+                var archivedProjects = await _context.Projects
+                    .AsNoTracking()
+                    .CountAsync(
+                        x =>
+                            x.OrganizationId == organizationId &&
+                            x.IsArchived,
+                        cancellationToken);
+
+                var archivedBoards = await _context.Boards
+                    .AsNoTracking()
+                    .CountAsync(
+                        x =>
+                            x.Project.OrganizationId == organizationId &&
+                            x.IsArchived,
+                        cancellationToken);
+
+                governance = new GovernanceSummary
+                {
+                    TotalMembers = totalMembers,
+                    AdminCount = adminCount,
+                    OwnerName = actor.FullName,
+                    SingleAdminRisk = adminCount <= 1,
+                    PendingInvitations = pendingInvitations.Value,
+                    SensitiveEventsLast30Days = sensitiveEvents,
+                    ArchivedProjects = archivedProjects,
+                    ArchivedBoards = archivedBoards
+                };
+            }
+        }
+
         return ApiResponse<DashboardSnapshot>.SuccessResponse(
             new DashboardSnapshot
             {
+                Role = role,
+                IsOwner = actor.IsOwner,
                 MyWork = myWork,
                 MyOpenItems = myOpenItems,
                 ProjectHealth = riskiestProjects,
@@ -303,9 +403,26 @@ public sealed class GetDashboardSnapshotQueryHandler
                 PriorityMix = priorityMix,
                 Throughput = throughput,
                 RecentlyUpdated = recentlyUpdated,
+                WorkspaceHealth = workspaceHealth,
+                Governance = governance,
                 GeneratedAtUtc = now
             },
             "Dashboard snapshot retrieved successfully.");
+    }
+
+    private static DashboardRole ResolveRole(UserRole role, bool isOwner)
+    {
+        if (isOwner && role == UserRole.Admin)
+        {
+            return DashboardRole.Owner;
+        }
+
+        return role switch
+        {
+            UserRole.Admin => DashboardRole.Admin,
+            UserRole.Member => DashboardRole.Member,
+            _ => DashboardRole.Viewer
+        };
     }
 
     /// <summary>
@@ -315,16 +432,12 @@ public sealed class GetDashboardSnapshotQueryHandler
     private static Expression<Func<WorkItem, bool>> VisibleIn(Guid organizationId) =>
         x =>
             x.Column.Board.Project.OrganizationId == organizationId &&
-
             !x.Column.Board.Project.IsDeleted &&
             !x.Column.Board.Project.IsArchived &&
-
             !x.Column.Board.IsDeleted &&
             !x.Column.Board.IsArchived &&
-
             !x.Column.IsDeleted &&
             !x.Column.IsArchived &&
-
             !x.IsDeleted &&
             !x.IsArchived;
 
@@ -339,7 +452,6 @@ public sealed class GetDashboardSnapshotQueryHandler
         WorkItemPriority priority) =>
         groups.Where(x => x.Priority == priority).Sum(x => x.Count);
 
-    /// <summary>Intermediate shapes for the grouped aggregates.</summary>
     private sealed record StatusCount(
         WorkItemStatus Status,
         int Count,

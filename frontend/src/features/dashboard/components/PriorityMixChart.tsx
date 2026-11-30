@@ -80,7 +80,6 @@ export default function PriorityMixChart({ mix }: { mix: PriorityMix }) {
                 className="flex-1"
                 title="Priority mix"
                 icon={ChartPie}
-                note="Open work, by how urgent it is"
             >
                 <EmptyStatePanel
                     icon={ChartPie}

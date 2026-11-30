@@ -65,16 +65,12 @@ export default function DashboardHeader({
         <PageHeader
             eyebrow={fullDate(now)}
             title={`${partOfDay(getIstHour(now) ?? 0)}, ${firstName}`}
-            description={
-                generatedAtUtc
-                    ? `Updated ${clockTime(generatedAtUtc)}`
-                    : "Loading your workspace snapshot"
-            }
+            description={generatedAtUtc ? `Updated ${clockTime(generatedAtUtc)}` : "Loading snapshot"}
             actions={
                 <Button
                     type="button"
                     variant="outline"
-                    size="lg"
+                    size="sm"
                     onClick={onRefresh}
                     disabled={isFetching}
                 >
@@ -83,7 +79,6 @@ export default function DashboardHeader({
                     ) : (
                         <RefreshCw />
                     )}
-                    Refresh
                 </Button>
             }
         />

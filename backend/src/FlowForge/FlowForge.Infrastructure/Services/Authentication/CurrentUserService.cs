@@ -104,6 +104,8 @@ public sealed class CurrentUserService : ICurrentUserService
             role = parsedRole;
         }
 
+        var isOwner = bool.TryParse(user.FindFirst("isOwner")?.Value, out var parsedIsOwner) && parsedIsOwner;
+
         return new AuthenticatedUser
         {
             UserId = Guid.Parse(userId),
@@ -113,7 +115,8 @@ public sealed class CurrentUserService : ICurrentUserService
             MembershipId = membershipId,
             TokenVersion = tokenVersion,
             OrganizationIds = organizationIds,
-            Role = role
+            Role = role,
+            IsOwner = isOwner
         };
     }
 }

@@ -1,3 +1,4 @@
+import * as React from "react";
 import { useState } from "react";
 import { Activity } from "lucide-react";
 
@@ -51,7 +52,13 @@ const TOOLTIP_HEIGHT = "4.5rem";
  * inside a bound the band can fill it honestly - `min-h-40` is the floor for a
  * one-column layout, where there is no row to set the height.
  */
-export default function ThroughputChart({ points }: { points: TrendPoint[] }) {
+export default function ThroughputChart({
+    points,
+    controls,
+}: {
+    points: TrendPoint[];
+    controls?: React.ReactNode;
+}) {
     const [index, setIndex] = useState<number | null>(null);
 
     if (points.length === 0) {
@@ -60,6 +67,7 @@ export default function ThroughputChart({ points }: { points: TrendPoint[] }) {
                 title="Throughput"
                 icon={Activity}
                 note="Work created against work completed"
+                controls={controls}
             >
                 <EmptyStatePanel
                     icon={Activity}
@@ -119,9 +127,7 @@ export default function ThroughputChart({ points }: { points: TrendPoint[] }) {
         <DataSection
             title="Throughput"
             icon={Activity}
-            note={`Last ${formatNumber(points.length)} days, up to ${formatNumber(
-                peak
-            )} a day`}
+            controls={controls}
         >
             {/* `relative` so the live region below has a containing block that
                 is inside this card. `sr-only` is position:absolute, and an

@@ -29,6 +29,7 @@ describe("account-first authentication", () => {
             email: "ada@example.com",
             organizationId: null,
             role: null,
+            isOwner: null,
         });
     });
 
@@ -43,6 +44,18 @@ describe("account-first authentication", () => {
 
         expect(user.organizationId).toBe("organization-1");
         expect(user.role).toBe("Admin");
+    });
+
+    it("decodes owner status for dashboard routing", () => {
+        const user = getUserFromToken(tokenWith({
+            nameid: "user-1",
+            organizationId: "organization-1",
+            role: "Admin",
+            isOwner: "true",
+        }));
+
+        expect(user.role).toBe("Admin");
+        expect(user.isOwner).toBe(true);
     });
 
     it("keeps normal registration free of organization fields", () => {

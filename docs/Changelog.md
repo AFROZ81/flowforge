@@ -2,6 +2,27 @@
 
 All notable changes are documented here. The current update summarizes the working-tree changes since commit `90de061`.
 
+# [v0.10.0] - 2026-11-30
+
+## Added
+
+- Role-specific Viewer, Member, Admin, and Owner dashboard layouts.
+- Backend-enforced dashboard payload separation with unauthorized sections omitted.
+- Workspace health KPIs for Admin/Owner and governance/security totals for Owner.
+- Assignee-scoped productivity trends for the Member dashboard.
+- Dashboard authorization, role-layout, query-key, and productivity-filter regression tests.
+
+## Changed
+
+- `GET /api/Dashboard` now requires `RequireViewer` and derives the dashboard role from the validated session.
+- Dashboard queries are keyed by organization and role to prevent cross-context cache reuse.
+- Dashboard loading skeletons now match the selected role layout.
+
+## Verification
+
+- 78 backend tests passed.
+- 114 frontend unit tests passed.
+
 # [v0.9.0] - 2026-11-28
 
 ## Added

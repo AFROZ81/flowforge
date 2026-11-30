@@ -19,6 +19,19 @@ Registration creates an account only. Any authenticated account can create a wor
 
 Owners cannot be demoted, removed, or leave without transferring ownership. Role/removal/leave operations preserve at least one active Admin. Archive freezes access and revokes pending invitations; restore is Owner-only; terminal soft delete requires archive state and exact slug confirmation.
 
+### Role-based dashboards
+
+`GET /api/Dashboard` now returns a role-specific snapshot protected by `RequireViewer`. The server derives the view from the validated membership and omits unauthorized sections.
+
+| Role | Dashboard focus |
+| --- | --- |
+| Viewer | Read-only workspace overview, project health, status/priority mix, recent activity. |
+| Member | Personal needs-attention, my open work, personal throughput, project health, recent activity. |
+| Admin | Workspace health, project health, team workload, throughput, invitations, recent activity. |
+| Owner | Admin operations plus governance, security events, archived content, and Admin-coverage risk. |
+
+The frontend has separate Viewer, Member, Admin, and Owner variants. Query cache keys include organization and role, and the backend tests assert that lower roles never receive Admin or Owner data.
+
 ## 2. Invitations and member management
 
 ### Invitation lifecycle

@@ -77,12 +77,125 @@ function shortId(value: string | null): string {
     return value ? value.slice(0, 8) : "—";
 }
 
-function formatJson(value: string): string {
+function parseJsonValue(value: string): unknown {
     try {
-        return JSON.stringify(JSON.parse(value), null, 2);
+        return JSON.parse(value) as unknown;
     } catch {
         return value;
     }
+}
+
+function formatFieldLabel(value: string): string {
+    const spaced = value
+        .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+        .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+        .replace(/[_-]+/g, " ")
+        .trim();
+
+    return spaced
+        .replace(/\b\w/g, (character) => character.toUpperCase())
+        .replace(/\bUrl\b/g, "URL");
+}
+
+function JsonValue({ value }: { value: unknown }) {
+    if (value === null || value === undefined) {
+        return <span className="text-muted-foreground">Not set</span>;
+    }
+
+    if (typeof value === "boolean") {
+        return <span>{value ? "Yes" : "No"}</span>;
+    }
+
+    if (typeof value === "string" || typeof value === "number") {
+        return <span className="whitespace-pre-wrap break-words">{String(value)}</span>;
+    }
+
+    if (Array.isArray(value)) {
+        if (value.length === 0) {
+            return <span className="text-muted-foreground">None</span>;
+        }
+
+        return (
+            <ul className="space-y-1.5">
+                {value.map((item, index) => (
+                    <li key={index} className="flex gap-2">
+                        <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-border-strong" />
+                        <span className="min-w-0">
+                            <JsonValue value={item} />
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        );
+    }
+
+    if (typeof value === "object") {
+        const entries = Object.entries(value as Record<string, unknown>);
+
+        if (entries.length === 0) {
+            return <span className="text-muted-foreground">None</span>;
+        }
+
+        return (
+            <dl className="space-y-2">
+                {entries.map(([key, item]) => (
+                    <div key={key} className="space-y-1">
+                        <dt className="text-xs font-medium text-muted-foreground">
+                            {formatFieldLabel(key)}
+                        </dt>
+                        <dd className="min-w-0">
+                            <JsonValue value={item} />
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        );
+    }
+
+    return null;
+}
+
+function JsonDetailsPanel({ label, value }: { label: string; value: string }) {
+    const parsed = parseJsonValue(value);
+    const entries =
+        typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+            ? Object.entries(parsed as Record<string, unknown>)
+            : null;
+
+    return (
+        <div className="min-w-0 overflow-hidden rounded-lg border border-border-subtle bg-surface-muted/60">
+            <h4 className="border-b border-border-subtle px-3 py-2 text-xs font-semibold text-foreground">
+                {label}
+            </h4>
+            {entries ? (
+                entries.length > 0 ? (
+                    <dl className="divide-y divide-border-subtle">
+                        {entries.map(([key, item]) => (
+                            <div
+                                key={key}
+                                className="grid gap-1 px-3 py-2.5 sm:grid-cols-[minmax(6rem,0.3fr)_minmax(0,1fr)] sm:gap-3"
+                            >
+                                <dt className="text-xs font-medium text-muted-foreground">
+                                    {formatFieldLabel(key)}
+                                </dt>
+                                <dd className="min-w-0 text-sm leading-relaxed break-words text-foreground">
+                                    <JsonValue value={item} />
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                ) : (
+                    <p className="px-3 py-3 text-sm text-muted-foreground">
+                        No values recorded.
+                    </p>
+                )
+            ) : (
+                <div className="px-3 py-3 text-sm leading-relaxed text-foreground">
+                    <JsonValue value={parsed} />
+                </div>
+            )}
+        </div>
+    );
 }
 
 function hasJsonValue(value: string): boolean {
@@ -118,19 +231,20 @@ function AuditLogDetails({ entry }: { entry: AuditLogEntry }) {
             </div>
 
             {details.length > 0 ? (
-                <div className="grid gap-3 lg:grid-cols-3">
+                <div
+                    className={cn(
+                        "grid gap-3",
+                        details.length === 1 && "lg:grid-cols-1",
+                        details.length === 2 && "lg:grid-cols-2",
+                        details.length > 2 && "lg:grid-cols-3"
+                    )}
+                >
                     {details.map((detail) => (
-                        <div
+                        <JsonDetailsPanel
                             key={detail.label}
-                            className="min-w-0 overflow-hidden rounded-lg border border-border-subtle bg-surface-muted/60"
-                        >
-                            <h4 className="border-b border-border-subtle px-3 py-2 text-xs font-semibold text-foreground">
-                                {detail.label}
-                            </h4>
-                            <pre className="max-h-56 overflow-auto p-3 text-xs leading-relaxed text-muted-foreground">
-                                {formatJson(detail.value)}
-                            </pre>
-                        </div>
+                            label={detail.label}
+                            value={detail.value}
+                        />
                     ))}
                 </div>
             ) : (
@@ -560,10 +674,6 @@ export default function AuditLogsPage() {
                             </Button>
                         ) : null}
                     </div>
-                    <p className="mt-3 text-xs text-muted-foreground">
-                        Search by activity, actor, or target. Use dates to
-                        narrow the event history.
-                    </p>
                 </section>
 
                 {isError ? (

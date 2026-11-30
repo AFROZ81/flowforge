@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FlowForge.API.Controllers;
 
-[Authorize]
+[Authorize(Policy = "RequireViewer")]
 [ApiController]
 [Route("api/[controller]")]
 public sealed class DashboardController : ControllerBase
@@ -32,10 +32,16 @@ public sealed class DashboardController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<DashboardSnapshot>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSnapshot(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery(Name = "days")] int days = 14)
     {
+        if (days is < 1 or > 90)
+        {
+            return BadRequest(new { message = "days must be between 1 and 90." });
+        }
+
         var response = await _mediator.Send(
-            new GetDashboardSnapshotQuery(),
+            new GetDashboardSnapshotQuery { Days = days },
             cancellationToken);
 
         return Ok(response);

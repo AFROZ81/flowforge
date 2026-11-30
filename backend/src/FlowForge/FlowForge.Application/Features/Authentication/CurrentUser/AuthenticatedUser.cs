@@ -21,4 +21,6 @@ public sealed class AuthenticatedUser
     public IReadOnlyList<Guid> OrganizationIds { get; init; } = new List<Guid>();
 
     public UserRole Role { get; init; } = UserRole.Member;
+
+    public bool IsOwner { get; init; }
 }

@@ -46,10 +46,6 @@ export default function TeamWorkload({
         { assigned: 0, overdue: 0, blocked: 0 }
     );
 
-    const onlineCount = members.filter((member) =>
-        onlineUserIds.includes(member.userId)
-    ).length;
-
     /* The bar compares each person with the busiest, which is the only
        comparison that means anything for a load column. */
     const busiest = Math.max(1, ...members.map((member) => member.assigned));
@@ -58,9 +54,6 @@ export default function TeamWorkload({
         <DataSection
             title="Team workload"
             icon={Users}
-            note={`${formatNumber(onlineCount)} of ${formatNumber(
-                members.length
-            )} online · bars against the busiest`}
         >
             {members.length === 0 ? (
                 <EmptyStatePanel

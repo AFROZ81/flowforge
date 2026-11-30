@@ -38,7 +38,7 @@ backend/src/FlowForge
 
 - ASP.NET Core Identity stores users and password hashes.
 - JWT access tokens are issued at login, refresh, organization switch, workspace creation, and invitation acceptance.
-- Account-only tokens carry identity claims; organization tokens add `organizationId`, `membershipId`, `tokenVersion`, and the current role.
+- Account-only tokens carry identity claims; organization tokens add `organizationId`, `membershipId`, `tokenVersion`, the current role, and the Owner flag.
 - `CurrentUserService` reconstructs an `AuthenticatedUser` from claims, while `OrganizationSessionValidator` reloads authoritative membership, organization state, role, owner state, and token version from the database.
 - Stale organization claims are stripped without rejecting account authentication, allowing refresh to recover.
 - Workspace creation is authenticated and atomic; the public organization-options route has been removed.
@@ -58,6 +58,17 @@ For relational databases, invitation registration and acceptance share a transac
 `OrganizationUser` uses a surrogate `Id`, `IsOwner`, `TokenVersion`, and a rowversion concurrency token. Filtered unique indexes allow one active membership per user/organization and one active Owner per organization. Role changes, removal, leave, rejoin, ownership transfer, archive/restore, and delete invalidate affected sessions.
 
 Owners are Admin members with `IsOwner = true`. Owners cannot be demoted, removed, or leave without transferring ownership. Demotion, removal, and leave preserve at least one active Admin. Archive freezes organization access and revokes pending invitations; restore is Owner-only; terminal delete requires an archived organization and exact slug confirmation. Lifecycle mutations are transactional, audited, concurrency-protected, and emit membership events.
+
+## Dashboard snapshot
+
+`DashboardController` uses `RequireViewer`. `GetDashboardSnapshotQueryHandler` reads the validated role and owner flag, then builds only the authorized parts of `DashboardSnapshot`:
+
+- Viewer: workspace mix, project health, and recent activity.
+- Member: personal work plus workspace context and assignee-scoped throughput.
+- Admin: workspace health, team workload, workspace throughput, portfolio, and activity.
+- Owner: Admin data plus governance/security aggregates.
+
+Admin/Owner queries for pending invitations, team workload, and workspace health are skipped for lower roles. Owner governance queries for membership coverage, sensitive audit events, and archived projects/boards run only for Owners. `GetProductivityTrendsQuery.UserId` provides the Member-specific throughput filter without changing existing Reports callers.
 
 ## Infrastructure services
 

@@ -90,6 +90,15 @@ SMTP_ENABLE_SSL
 
 Without SMTP configuration, invitations are still persisted with `EmailStatus = Failed` and can be resent after configuration is fixed. Admins can check connectivity at `GET /api/Invitations/smtp-diagnostics`.
 
+## Dashboard role verification
+
+Dashboard authorization is covered at both layers:
+
+- `FlowForge.Tests/DashboardAuthorizationTests.cs` verifies the controller policy, role-specific snapshot sections, and assignee-scoped productivity trends.
+- `frontend/src/dashboard-role-layout.test.tsx` verifies that each variant renders only its allowed panels and that query keys include organization and role.
+
+When changing dashboard widgets, update the backend snapshot first, then the matching frontend variant and role test.
+
 ## Database workflow
 
 Migrations are committed. After changing the model:

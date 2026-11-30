@@ -80,15 +80,43 @@ export type TrendPoint = {
     completed: number;
 };
 
+export type DashboardRole = "viewer" | "member" | "admin" | "owner";
+
+export type WorkspaceHealthSummary = {
+    totalProjects: number;
+    activeProjects: number;
+    totalMembers: number;
+    overdueWorkItems: number;
+    blockedWorkItems: number;
+    unassignedOpenWorkItems: number;
+    completedWorkItems: number;
+    pendingInvitations: number;
+};
+
+export type GovernanceSummary = {
+    totalMembers: number;
+    adminCount: number;
+    ownerName: string;
+    singleAdminRisk: boolean;
+    pendingInvitations: number;
+    sensitiveEventsLast30Days: number;
+    archivedProjects: number;
+    archivedBoards: number;
+};
+
 export type DashboardSnapshot = {
-    myWork: MyWorkSummary;
-    myOpenItems: WorkItemBrief[];
-    projectHealth: ProjectHealth[];
-    projectCount: number;
-    teamWorkload: WorkloadMember[];
-    statusMix: StatusMix;
-    priorityMix: PriorityMix;
-    throughput: TrendPoint[];
-    recentlyUpdated: WorkItemBrief[];
+    role: DashboardRole;
+    isOwner: boolean;
     generatedAtUtc: string;
+    myWork?: MyWorkSummary;
+    myOpenItems?: WorkItemBrief[];
+    projectHealth?: ProjectHealth[];
+    projectCount?: number;
+    teamWorkload?: WorkloadMember[];
+    statusMix?: StatusMix;
+    priorityMix?: PriorityMix;
+    throughput?: TrendPoint[];
+    recentlyUpdated?: WorkItemBrief[];
+    workspaceHealth?: WorkspaceHealthSummary;
+    governance?: GovernanceSummary;
 };

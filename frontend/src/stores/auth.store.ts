@@ -20,6 +20,7 @@ export type AuthUser = {
     email: string | null;
     organizationId: string | null;
     role: string | null;
+    isOwner: boolean | null;
 };
 
 
@@ -162,6 +163,7 @@ export function getUserFromToken(
             email: null,
             organizationId: null,
             role: null,
+            isOwner: null,
         };
     }
 
@@ -223,12 +225,18 @@ export function getUserFromToken(
             ]
         );
 
+    const isOwnerClaim = getClaim(payload, ["isOwner", "IsOwner"]);
+    const isOwner = isOwnerClaim === null
+        ? null
+        : isOwnerClaim.toLowerCase() === "true";
+
     return {
         id,
         fullName,
         email,
         organizationId,
         role,
+        isOwner,
     };
 }
 

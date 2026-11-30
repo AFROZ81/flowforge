@@ -63,10 +63,19 @@ Account tokens contain identity claims only. Organization tokens add:
 - `membershipId` — surrogate membership key
 - `tokenVersion` — membership session version
 - `ClaimTypes.Role` — current database role for routing/display
+- `isOwner` — database-backed Owner flag for Owner-only experiences
 
 `orgIds` may be present for compatibility but is not an authorization source. `OnTokenValidated` loads the membership, organization state, role, owner flag, and token version from the database on each request. Invalid organization context is stripped while account authentication remains, allowing `/Auth/refresh` to recover. Refresh reloads all active memberships and falls back to another workspace or an account-only token.
 
 `RequireAccount`, `RequireOrganizationSession`, `RequireViewer`, `RequireMember`, `RequireAdmin`, and `RequireOwner` enforce this validated context. Organization route IDs must match the session organization. The frontend protected route also checks `GET /api/Organizations/mine`; zero-membership accounts use `/onboarding` to create a workspace or accept an invitation.
+
+## Role-based dashboard
+
+`GET /api/Dashboard` is the dashboard's only data endpoint and uses `RequireViewer`. `GetDashboardSnapshotQueryHandler` resolves Viewer, Member, Admin, or Owner from the validated role plus `IsOwner`, then branches before running expensive queries. The resulting `DashboardSnapshot` contains only the sections that role may receive.
+
+The frontend mirrors that boundary with four variants under `frontend/src/features/dashboard/variants`: Viewer, Member, Admin, and Owner. React conditionals select the layout, but they are not the security boundary; the backend payload is. Dashboard queries are keyed by organization and role to prevent cache reuse across security contexts.
+
+Owner extends the Admin operational view with governance totals: member/Admin coverage, pending invitations, sensitive audit events, archived projects/boards, ownership identity, and single-Admin risk.
 
 ## Vertical slices
 

@@ -31,7 +31,8 @@ public sealed class GetProductivityTrendsQueryHandler : IRequestHandler<GetProdu
             .Where(x =>
                 !x.IsDeleted &&
                 x.Column.Board.Project.OrganizationId == organizationId &&
-                x.CreatedAt >= fromUtc)
+                x.CreatedAt >= fromUtc &&
+                (request.UserId == null || x.AssigneeId == request.UserId))
             .ToListAsync(cancellationToken);
 
         var response = Enumerable

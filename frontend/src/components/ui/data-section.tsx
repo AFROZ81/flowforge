@@ -11,6 +11,10 @@ type DataSectionProps = {
     note?: string;
     /** Wayfinding glyph. Sections read as a document, not a wall of text. */
     icon?: LucideIcon;
+    /** Optional inline control (e. g. a range pill group) placed at the top
+       right of the header so it shares the header row instead of stealing a
+       whole row of vertical space above the content. */
+    controls?: ReactNode;
     children: ReactNode;
     className?: string;
 };
@@ -38,6 +42,7 @@ export default function DataSection({
     title,
     note,
     icon: Icon,
+    controls,
     children,
     className,
 }: DataSectionProps) {
@@ -74,6 +79,12 @@ export default function DataSection({
                         </p>
                     ) : null}
                 </div>
+
+                {controls ? (
+                    <div className="ml-3 flex items-center gap-1">
+                        {controls}
+                    </div>
+                ) : null}
             </div>
             {children}
         </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isAdminRole, isMemberRole } from "./auth-roles";
+import { getDashboardRole, isAdminRole, isMemberRole } from "./auth-roles";
 
 describe("role helpers", () => {
     it("recognizes current and legacy admin role claims", () => {
@@ -18,5 +18,14 @@ describe("role helpers", () => {
         expect(isMemberRole("Admin")).toBe(true);
         expect(isMemberRole("Viewer")).toBe(false);
         expect(isMemberRole(null)).toBe(false);
+    });
+
+    it("resolves a distinct dashboard role for every permission level", () => {
+        expect(getDashboardRole("Viewer", false)).toBe("viewer");
+        expect(getDashboardRole("Member", false)).toBe("member");
+        expect(getDashboardRole("2", false)).toBe("member");
+        expect(getDashboardRole("Admin", false)).toBe("admin");
+        expect(getDashboardRole("1", false)).toBe("admin");
+        expect(getDashboardRole("Admin", true)).toBe("owner");
     });
 });

@@ -252,9 +252,7 @@ function WorkItemsReport({ data }: { data: WorkItemSummary }) {
             />
 
             <DataSection
-                number={1}
                 title="Measures"
-                note="Counts are not mutually exclusive; share is of all work items"
             >
                 <Table className="min-w-[26rem]">
                     <TableHeader>
@@ -334,9 +332,7 @@ function ProjectsReport({ data }: { data: ProjectSummary[] }) {
             />
 
             <DataSection
-                number={1}
                 title="Project delivery"
-                note="Completion is completed work items over each project's total"
             >
                 <Table className="min-w-[40rem]">
                     <TableHeader>
@@ -462,9 +458,7 @@ function TeamReport({ data }: { data: AssigneeSummary[] }) {
             />
 
             <DataSection
-                number={1}
                 title="Workload by member"
-                note="Assigned, active and completed counts per person"
             >
                 <Table className="min-w-[44rem]">
                     <TableHeader>
@@ -590,10 +584,8 @@ function LabelsReport({ data }: { data: LabelUsage[] }) {
             />
 
             <DataSection
-                number={1}
                 title="Label usage"
-                note="Share is of all label applications across work items"
-            >
+                >
                 <Table className="min-w-[24rem]">
                     <TableHeader>
                         <TableRow>
@@ -698,9 +690,7 @@ function ProductivityReport({ data }: { data: ProductivityPoint[] }) {
             />
 
             <DataSection
-                number={1}
                 title="Daily activity"
-                note="Items created and completed per day; hover a column for exact counts"
             >
                 <div className="p-4 sm:p-5">
                     <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">

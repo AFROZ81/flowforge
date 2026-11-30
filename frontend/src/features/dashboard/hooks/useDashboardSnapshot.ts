@@ -1,17 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { getDashboardSnapshot } from "../api/dashboard.service";
+import type { DashboardRole } from "../types/dashboard.types";
 
 /**
  * The dashboard's only query.
  *
- * A minute of freshness means returning to the page from a board does not
- * re-request the world, while the Refresh button still reaches the server.
+ * Organization, role and the throughput lookback window are part of the key so
+ * a workspace switch, permission change or range change can never reuse a
+ * snapshot built for a different security context or time span.
  */
-export function useDashboardSnapshot() {
+export function useDashboardSnapshot(
+    organizationId: string | null,
+    role: DashboardRole,
+    days?: number
+) {
     return useQuery({
-        queryKey: ["dashboard"],
-        queryFn: getDashboardSnapshot,
+        queryKey: ["dashboard", organizationId, role, days],
+        queryFn: () => getDashboardSnapshot(days),
+        enabled: Boolean(organizationId),
         staleTime: 60_000,
     });
 }
