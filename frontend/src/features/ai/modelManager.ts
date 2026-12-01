@@ -26,7 +26,7 @@ export type ProgressFn = (update: {
 }) => void;
 
 export type ChatMessage = {
-    role: "system" | "user";
+    role: "system" | "user" | "assistant";
     content: string;
 };
 

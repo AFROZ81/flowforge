@@ -1,7 +1,8 @@
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { useAuthStore } from "@/stores/auth.store";
 import { getIstHour, IST_TIME_ZONE, parseApiDate } from "@/lib/datetime";
 
@@ -77,7 +78,7 @@ export default function DashboardHeader({
                     {isFetching ? (
                         <Loader2 className="animate-spin" />
                     ) : (
-                        <RefreshCw />
+                        <RefreshIcon />
                     )}
                 </Button>
             }

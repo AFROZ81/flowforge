@@ -6,7 +6,6 @@ import {
     ChevronLeft,
     ChevronRight,
     Clock3,
-    RefreshCw,
     Search,
     ShieldAlert,
     ShieldCheck,
@@ -18,6 +17,7 @@ import DataSection from "@/components/ui/data-section";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, ErrorStateBlock } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PageHeader } from "@/components/ui/page-header";
 import FigureStrip from "@/components/ui/figure-strip";
@@ -497,7 +497,6 @@ export default function AuditLogsPage() {
                 <PageHeader
                     eyebrow="Workspace administration"
                     title="Audit log"
-                    description="A clear record of workspace activity and sensitive changes."
                     actions={
                         <Button
                             type="button"
@@ -508,13 +507,9 @@ export default function AuditLogsPage() {
                             }}
                             disabled={isFetching || statisticsPending}
                         >
-                            <RefreshCw
-                                className={cn(
-                                    (isFetching || statisticsPending) &&
-                                        "animate-spin"
-                                )}
+                            <RefreshIcon
+                                isSpinning={isFetching || statisticsPending}
                             />
-                            Refresh
                         </Button>
                     }
                 />
@@ -687,7 +682,7 @@ export default function AuditLogsPage() {
                                 variant="outline"
                                 onClick={() => void refetch()}
                             >
-                                <RefreshCw />
+                                <RefreshIcon />
                                 Retry
                             </Button>
                         }

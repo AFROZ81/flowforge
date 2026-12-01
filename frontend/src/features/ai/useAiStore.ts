@@ -23,12 +23,15 @@ export type AiProvider = "local" | "noop" | "openai" | "ollama";
 
 type AiState = {
     enabled: boolean;
+    assistantEnabled: boolean;
+    assistantEnabledUserId: string | null;
     flags: AiFeatureFlags;
     provider: AiProvider;
     apiKey: string | null;
     /** Selected local model profile id (must be a verified profile). */
     modelId: string;
     setEnabled: (enabled: boolean) => void;
+    setAssistantEnabled: (enabled: boolean, userId: string | null) => void;
     setFlag: (key: keyof AiFeatureFlags, value: boolean) => void;
     setProvider: (provider: AiProvider) => void;
     setApiKey: (key: string | null) => void;
@@ -52,6 +55,10 @@ export const useAiStore =
 
                 enabled: false,
 
+                assistantEnabled: false,
+
+                assistantEnabledUserId: null,
+
                 flags: { ...DEFAULT_FLAGS },
 
                 provider: "local",
@@ -62,6 +69,10 @@ export const useAiStore =
 
                 setEnabled: (enabled) => {
                     set({ enabled });
+                },
+
+                setAssistantEnabled: (assistantEnabled, assistantEnabledUserId) => {
+                    set({ assistantEnabled, assistantEnabledUserId });
                 },
 
                 setFlag: (key, value) => {
@@ -101,6 +112,15 @@ export function useAiEnabled() {
     return useAiStore((state) => state.enabled);
 }
 
+export function useAssistantEnabled(userId: string | null) {
+    return useAiStore(
+        (state) =>
+            state.enabled &&
+            state.assistantEnabled &&
+            state.assistantEnabledUserId === userId
+    );
+}
+
 export function useAiFlag(key: keyof AiFeatureFlags) {
     return useAiStore((state) => state.isFeatureEnabled(key));
 }
@@ -120,6 +140,7 @@ export function useAiModelId() {
 export function useAiActions() {
     return useAiStore(useShallow((state) => ({
         setEnabled: state.setEnabled,
+        setAssistantEnabled: state.setAssistantEnabled,
         setFlag: state.setFlag,
         setProvider: state.setProvider,
         setApiKey: state.setApiKey,

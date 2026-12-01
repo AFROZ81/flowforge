@@ -34,6 +34,14 @@ export type LocalAiRequest =
         modelId?: string;
     }
     | {
+        type: "chat";
+        id: number;
+        prompt: string;
+        context: string;
+        history: { role: "user" | "assistant"; content: string }[];
+        modelId?: string;
+    }
+    | {
         type: "cancel";
         /** The request id to cancel. Omit to cancel the active request. */
         id?: number;
@@ -79,6 +87,11 @@ export type LocalAiResponse =
         fallback?: boolean;
         /** Diagnostics for the benchmark tool. */
         meta?: LocalAiResultMeta;
+    }
+    | {
+        type: "chat-result";
+        id: number;
+        text: string;
     }
     | {
         type: "error";

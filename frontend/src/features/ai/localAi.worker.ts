@@ -2,7 +2,7 @@
  * Local AI worker (Phase 5 + 6).
  *
  * Runs entirely off the main thread. Owns a {@link ModelManager} (which owns the
- * loaded model) and serialises draft requests through a safe queue with
+ * loaded model) and serialises draft and chat requests through a safe queue with
  * correlation ids, cancellation, and crash recovery.
  *
  * Design notes:
@@ -20,7 +20,13 @@
 import type { AiContext } from "./IAiService";
 import { NoopAiService } from "./NoopAiService";
 import { parseAiDraftSafe } from "./parseAiDraft";
-import { makeMessages, GENERATION_CONFIG, GENERATION_DEADLINE_MS } from "./generationConfig";
+import {
+    makeMessages,
+    makeAssistantMessages,
+    GENERATION_CONFIG,
+    CHAT_GENERATION_CONFIG,
+    GENERATION_DEADLINE_MS,
+} from "./generationConfig";
 import { raceWithDeadline } from "./generationDeadline";
 import { ModelManager } from "./modelManager";
 import type {
@@ -30,7 +36,7 @@ import type {
     ModelLifecycle,
 } from "./localAiProtocol";
 
-type ChatMessage = { role: "system" | "user"; content: string };
+type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 /* -------------------------------------------------------------------------- */
 /* WebGPU probe (mirrors capabilityDetection but worker-safe and sync-ish)     */
@@ -92,13 +98,24 @@ const heuristic = new NoopAiService();
 /* Queue state                                                                */
 /* -------------------------------------------------------------------------- */
 
-type QueuedRequest = {
-    id: number;
-    prompt: string;
-    context?: AiContext;
-    modelId?: string;
-    cancelled: boolean;
-};
+type QueuedRequest =
+    | {
+        type: "draft";
+        id: number;
+        prompt: string;
+        context?: AiContext;
+        modelId?: string;
+        cancelled: boolean;
+    }
+    | {
+        type: "chat";
+        id: number;
+        prompt: string;
+        chatContext: string;
+        history: { role: "user" | "assistant"; content: string }[];
+        modelId?: string;
+        cancelled: boolean;
+    };
 
 let activeRequestId: number | null = null;
 let activeRequest: QueuedRequest | null = null;
@@ -138,13 +155,21 @@ function lifecycleToProgress(lifecycle: ModelLifecycle): {
     }
 }
 
-function enqueue(request: LocalAiRequest & { type: "draft" }): void {
+function enqueue(
+    request: Extract<LocalAiRequest, { type: "draft" | "chat" }>
+): void {
     // Request deduplication: if an identical request is already queued or active,
     // reuse it by resolving the newcomer from the same result is complex; instead
     // we coalesce only identical *queued* requests to avoid redundant work.
-    const signature = `${request.prompt}||${request.context?.columnName ?? ""}`;
+    const signature = request.type === "draft"
+        ? `draft||${request.prompt}||${request.context?.columnName ?? ""}`
+        : `chat||${request.prompt}||${request.context}`;
     const duplicate = queue.find(
-        (q) => `${q.prompt}||${q.context?.columnName ?? ""}` === signature
+        (q) =>
+            q.type === request.type &&
+            (q.type === "draft"
+                ? `draft||${q.prompt}||${q.context?.columnName ?? ""}`
+                : `chat||${q.prompt}||${q.chatContext ?? ""}`) === signature
     );
     if (duplicate) {
         // Attach the new id as an alias by resolving it with the same outcome.
@@ -155,13 +180,26 @@ function enqueue(request: LocalAiRequest & { type: "draft" }): void {
         return;
     }
 
-    queue.push({
-        id: request.id,
-        prompt: request.prompt,
-        context: request.context,
-        modelId: request.modelId,
-        cancelled: false,
-    });
+    queue.push(
+        request.type === "draft"
+            ? {
+                type: "draft",
+                id: request.id,
+                prompt: request.prompt,
+                context: request.context,
+                modelId: request.modelId,
+                cancelled: false,
+            }
+            : {
+                type: "chat",
+                id: request.id,
+                prompt: request.prompt,
+                chatContext: request.context,
+                history: request.history,
+                modelId: request.modelId,
+                cancelled: false,
+            }
+    );
     void processQueue();
 }
 
@@ -217,7 +255,11 @@ async function runRequest(request: QueuedRequest): Promise<void> {
 
     try {
         if (!request.prompt.trim()) {
-            throw new Error("Describe the work item you want to draft.");
+            throw new Error(
+                request.type === "chat"
+                    ? "Ask a question to start a conversation."
+                    : "Describe the work item you want to draft."
+            );
         }
 
         post({
@@ -269,12 +311,26 @@ async function runRequest(request: QueuedRequest): Promise<void> {
         // late result is discarded safely by the stale-request guard below.
         const timedOut = { value: false };
         const generationPromise = loaded.generator(
-            makeMessages(request.prompt, request.context),
+            request.type === "chat"
+                ? makeAssistantMessages(
+                    request.prompt,
+                    request.chatContext,
+                    request.history
+                )
+                : makeMessages(request.prompt, request.context),
             {
-                max_new_tokens: GENERATION_CONFIG.maxNewTokens,
-                do_sample: GENERATION_CONFIG.doSample,
-                temperature: GENERATION_CONFIG.temperature,
-                return_full_text: GENERATION_CONFIG.returnFullText,
+                max_new_tokens: request.type === "chat"
+                    ? CHAT_GENERATION_CONFIG.maxNewTokens
+                    : GENERATION_CONFIG.maxNewTokens,
+                do_sample: request.type === "chat"
+                    ? CHAT_GENERATION_CONFIG.doSample
+                    : GENERATION_CONFIG.doSample,
+                temperature: request.type === "chat"
+                    ? CHAT_GENERATION_CONFIG.temperature
+                    : GENERATION_CONFIG.temperature,
+                return_full_text: request.type === "chat"
+                    ? CHAT_GENERATION_CONFIG.returnFullText
+                    : GENERATION_CONFIG.returnFullText,
             }
         );
         activeGeneration = generationPromise;
@@ -314,14 +370,21 @@ async function runRequest(request: QueuedRequest): Promise<void> {
         const generationMs = now() - genStart;
 
         if (timedOut.value) {
-            // Neural generation exceeded the deadline → fallback now. The late
-            // generator promise is already isolated; we never await it again.
-            finishWithFallback(
-                request,
-                startedAt,
-                "Generation exceeded the time limit.",
-                "timeout"
-            );
+            if (request.type === "chat") {
+                failChatRequest(
+                    request.id,
+                    "The local assistant took too long to respond. Try a shorter question."
+                );
+            } else {
+                // Drafts have a heuristic fallback; chat must never present a
+                // canned result as a generated answer.
+                finishWithFallback(
+                    request,
+                    startedAt,
+                    "Generation exceeded the time limit.",
+                    "timeout"
+                );
+            }
             return;
         }
 
@@ -337,6 +400,16 @@ async function runRequest(request: QueuedRequest): Promise<void> {
             progress: { stage: "validating", lifecycle: "GENERATING" },
         });
         const text = extractText(output);
+        if (request.type === "chat") {
+            const answer = text.trim();
+            if (!answer) {
+                throw new Error("The local assistant returned an empty response. Please try again.");
+            }
+            post({ type: "chat-result", id: request.id, text: answer });
+            clearActiveRequest(request.id);
+            return;
+        }
+
         const parsed = parseAiDraftSafe(text);
 
         if (parsed.ok) {
@@ -357,13 +430,17 @@ async function runRequest(request: QueuedRequest): Promise<void> {
             respondCancelled(request.id);
             return;
         }
-        // Any model/init/generation failure → heuristic fallback.
-        finishWithFallback(request, startedAt, errorMessage(error));
+        if (request.type === "chat") {
+            failChatRequest(request.id, errorMessage(error));
+        } else {
+            // Drafts retain their existing heuristic fallback.
+            finishWithFallback(request, startedAt, errorMessage(error));
+        }
     }
 }
 
 function finishWithFallback(
-    request: QueuedRequest,
+    request: Extract<QueuedRequest, { type: "draft" }>,
     startedAt: number,
     reason: string,
     fallbackReason: import("./localAiProtocol").LocalAiResultMeta["fallbackReason"] = "model-unavailable"
@@ -391,6 +468,18 @@ function finishWithFallback(
             });
         });
     void reason;
+}
+
+function failChatRequest(id: number, message: string): void {
+    post({ type: "error", id, message });
+    clearActiveRequest(id);
+}
+
+function clearActiveRequest(id: number): void {
+    if (activeRequestId === id) {
+        activeRequestId = null;
+        activeRequest = null;
+    }
 }
 
 function finishWithResult(
@@ -477,6 +566,10 @@ self.addEventListener("message", (event: MessageEvent<LocalAiRequest>) => {
 
     switch (request.type) {
         case "draft": {
+            enqueue(request);
+            break;
+        }
+        case "chat": {
             enqueue(request);
             break;
         }

@@ -7,7 +7,6 @@ import {
 import {
     CircleAlert,
     Loader2,
-    RefreshCw,
     Trash2,
     Check,
     Bell,
@@ -20,6 +19,7 @@ import {
 import {
     Button,
 } from "@/components/ui/button";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 
 import {
     EmptyStateCard,
@@ -182,7 +182,7 @@ const NotificationsPage = () => {
                                     className="animate-spin"
                                 />
                             ) : (
-                                <RefreshCw />
+                                <RefreshIcon />
                             )}
                             Refresh
                         </Button>
@@ -350,7 +350,7 @@ const NotificationsPage = () => {
                                         className="animate-spin"
                                     />
                                 ) : (
-                                    <RefreshCw />
+                                    <RefreshIcon />
                                 )}
                             </Button>
                         </div>

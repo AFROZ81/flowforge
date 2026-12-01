@@ -5,6 +5,7 @@ import {
     Copy,
     Gauge,
     LogOut,
+    MessageCircle,
     ShieldCheck,
     Sparkles,
     Tags,
@@ -291,12 +292,19 @@ export default function GeneralSettings() {
     const expiresAtUtc = useAuthStore((state) => state.expiresAtUtc);
     const logout = useAuthStore((state) => state.logout);
     const navigate = useNavigate();
-    const aiEnabled = useAiStore(
+    const aiEnabled = useAiStore((state) => state.enabled);
+    const aiDraftEnabled = useAiStore(
         (state) => state.enabled && state.flags.draftWithAi
+    );
+    const assistantEnabled = useAiStore(
+        (state) =>
+            state.enabled &&
+            state.assistantEnabled &&
+            state.assistantEnabledUserId === user?.id
     );
     const aiFlags = useAiStore((state) => state.flags);
     const aiModelId = useAiStore((state) => state.modelId);
-    const { setEnabled, setFlag, setModelId } = useAiActions();
+    const { setEnabled, setAssistantEnabled, setFlag, setModelId } = useAiActions();
     const selectableModels = getSelectableProfiles();
     const membersQuery = useMembers(user?.organizationId ?? "");
     const { data: workspaces } = useMyOrganizations();
@@ -323,14 +331,27 @@ export default function GeneralSettings() {
     ];
 
     const toggleMasterAi = () => {
-        const next = !aiEnabled;
-        setEnabled(next);
+        const next = !aiDraftEnabled;
         setFlag("draftWithAi", next);
 
         if (!next) {
             setFlag("labelSuggestions", false);
             setFlag("priorityRecommendation", false);
             setFlag("effortEstimation", false);
+            if (!assistantEnabled) setEnabled(false);
+        } else {
+            setEnabled(true);
+        }
+    };
+
+    const toggleAssistant = () => {
+        if (!user?.id) return;
+        const next = !assistantEnabled;
+        setAssistantEnabled(next, user.id);
+        if (next) {
+            setEnabled(true);
+        } else if (!aiDraftEnabled) {
+            setEnabled(false);
         }
     };
 
@@ -513,8 +534,16 @@ export default function GeneralSettings() {
                     title="AI work-item drafts"
                     description="Generate a structured title, description, priority, and labels from a prompt."
                     icon={Sparkles}
-                    checked={aiEnabled}
+                    checked={aiDraftEnabled}
                     onChange={toggleMasterAi}
+                />
+
+                <FeatureToggleRow
+                    title="Local workspace assistant"
+                    description="Ask read-only questions about your workspace. The selected model downloads to this browser on first use."
+                    icon={MessageCircle}
+                    checked={assistantEnabled}
+                    onChange={toggleAssistant}
                 />
 
                 {aiEnabled ? (
@@ -526,7 +555,7 @@ export default function GeneralSettings() {
                                             Model
                                         </label>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            Runs on-device. Smaller models download faster and use less memory.
+                                            Runs on-device. The selected model downloads only when AI is first used.
                                         </p>
                                         <select
                                             id="ai-model"
@@ -551,7 +580,7 @@ export default function GeneralSettings() {
                                     </div>
                 ) : null}
 
-                <div className="border-t border-border" aria-disabled={!aiEnabled}>
+                <div className="border-t border-border" aria-disabled={!aiDraftEnabled}>
                     <div className="px-4 pb-1 pt-3 sm:px-5">
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             Draft options
@@ -563,14 +592,14 @@ export default function GeneralSettings() {
                             title={option.title}
                             description={option.description}
                             icon={option.icon}
-                            checked={aiEnabled && aiFlags[option.key]}
-                            disabled={!aiEnabled}
+                            checked={aiDraftEnabled && aiFlags[option.key]}
+                            disabled={!aiDraftEnabled}
                             onChange={() =>
                                 setFlag(option.key, !aiFlags[option.key])
                             }
                         />
                     ))}
-                    {!aiEnabled ? (
+                    {!aiDraftEnabled ? (
                         <p className="px-4 pb-4 text-xs text-muted-foreground sm:px-5">
                             Enable AI work-item drafts to configure these options.
                         </p>

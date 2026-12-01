@@ -112,6 +112,15 @@ export default function ProjectFormDialog({
     const watchedName = watch("name");
     const watchedKey = watch("key");
 
+    const keyField = register("key");
+
+    const handleKeyChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        keyField.onChange?.(event);
+        setValue("key", event.target.value.toUpperCase(), {
+            shouldValidate: true,
+        });
+    };
+
     /*
      * Deriving the key from the name saves typing and can't get out of sync,
      * because the field stays editable — typing in it stops the suggestion.
@@ -203,7 +212,7 @@ export default function ProjectFormDialog({
                                 required
                                 hint={
                                     isEdit
-                                        ? "Work items are numbered against the key — e.g. CP-14 — so it stays fixed once the project exists."
+                                        ? "Work items are numbered against this key — e.g. CP-14."
                                         : "2–8 uppercase letters. Work items are numbered against it, e.g. CP-14."
                                 }
                                 error={errors.key?.message}
@@ -211,14 +220,13 @@ export default function ProjectFormDialog({
                                 {(aria) => (
                                     <Input
                                         {...aria}
+                                        {...keyField}
                                         placeholder="CP"
                                         autoCapitalize="characters"
                                         spellCheck={false}
                                         className="font-mono uppercase"
                                         disabled={pending}
-                                        readOnly={isEdit}
-                                        aria-readonly={isEdit}
-                                        {...register("key")}
+                                        onChange={handleKeyChange}
                                     />
                                 )}
                             </FormField>

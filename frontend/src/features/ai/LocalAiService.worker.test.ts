@@ -68,6 +68,52 @@ describe("LocalAiService worker bridge", () => {
         expect(result.fallback).toBe(false);
     });
 
+    it("sends chat requests to the shared worker and returns generated text", async () => {
+        const { service, fake } = setup();
+        const promise = service.chat(
+            "What is blocked?",
+            JSON.stringify({ workItems: [{ id: "1", status: "Blocked" }] }),
+            [{ role: "user", content: "Hello" }]
+        );
+        await Promise.resolve();
+
+        const posted = fake.posted[0] as {
+            type: string;
+            prompt: string;
+            context: string;
+            history: { role: string; content: string }[];
+            id: number;
+        };
+        expect(posted).toMatchObject({
+            type: "chat",
+            prompt: "What is blocked?",
+            history: [{ role: "user", content: "Hello" }],
+        });
+        expect(posted.context).toContain('"status":"Blocked"');
+
+        fake.emit({ type: "chat-result", id: posted.id, text: "One item is blocked." });
+        await expect(promise).resolves.toBe("One item is blocked.");
+    });
+
+    it("cancels a chat request when its signal is aborted", async () => {
+        const { service, fake } = setup();
+        const controller = new AbortController();
+        const promise = service.chat(
+            "Summarize my work",
+            "{}",
+            [],
+            { signal: controller.signal }
+        );
+        await Promise.resolve();
+
+        controller.abort();
+
+        await expect(promise).rejects.toThrow("cancelled");
+        expect(fake.posted).toContainEqual(
+            expect.objectContaining({ type: "cancel", id: 1 })
+        );
+    });
+
     it("forwards progress to the onProgress callback", async () => {
         const { service, fake } = setup();
         const progressEvents: unknown[] = [];

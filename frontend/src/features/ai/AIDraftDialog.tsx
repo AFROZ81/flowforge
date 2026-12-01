@@ -39,7 +39,6 @@ import {
 } from "@/components/ui/badge";
 import {
     Sparkles,
-    RefreshCw,
     Trash2,
     CheckCircle2,
     Activity,
@@ -49,6 +48,7 @@ import {
     Loader2,
     ShieldCheck,
 } from "lucide-react";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import {
     toast,
 } from "@/lib/toast";
@@ -277,7 +277,7 @@ export function AIDraftDialog({
                         {busy ? (
                             <Loader2 className="size-4 animate-spin" />
                         ) : draft ? (
-                            <RefreshCw className="size-4" />
+                            <RefreshIcon size={4} />
                         ) : (
                             <Sparkles className="size-4" />
                         )}
@@ -484,7 +484,7 @@ export function AIDraftDialog({
                     >
                         {busy ? (
                             <span className="flex items-center gap-2">
-                                <RefreshCw className="size-4 animate-spin" />
+                                <RefreshIcon size={4} isSpinning />
                                 Cancel
                             </span>
                         ) : (

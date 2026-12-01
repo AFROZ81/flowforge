@@ -11,7 +11,6 @@ import {
     CircleAlert,
     Download,
     Loader2,
-    RefreshCw,
     Search,
     X,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import {
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { EmptyStateCard } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -1072,10 +1072,9 @@ const ReportsPage = () => {
                         >
                             {isFetching ? (
                                 <Loader2 className="animate-spin" />
-                            ) : (
-                                <RefreshCw />
-                            )}
-                            Refresh
+                                ) : (
+                                    <RefreshIcon />
+                                )}
                         </Button>
                         {/* The backend exposes a single export, so name its report. */}
                         <Button

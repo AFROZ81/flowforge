@@ -1,8 +1,9 @@
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 
 import AppLayout from "@/layouts/AppLayout";
 import { Button } from "@/components/ui/button";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { normalizeError } from "@/lib/errors";
 import { getDashboardRole } from "@/lib/auth-roles";
 import { useAuthStore } from "@/stores/auth.store";
@@ -82,7 +83,7 @@ export default function DashboardPage() {
                             size="sm"
                             onClick={() => void refetch()}
                         >
-                            <RefreshCw />
+                            <RefreshIcon />
                             Retry
                         </Button>
                     </div>

@@ -8,9 +8,9 @@
  *   - surface fine-grained progress to the UI,
  *   - expose cancellation.
  *
- * The actual model + fallback live in the worker. This class also exposes the
- * heuristic helpers (labels/priority/effort/dupes/assignee) directly, since
- * those are cheap and need no model.
+ * The worker shares one model between work-item drafting and chat. Drafts keep
+ * their existing heuristic fallback; chat failures are surfaced to the caller.
+ * This class also exposes inexpensive heuristic helpers directly.
  */
 
 import type {
@@ -19,6 +19,11 @@ import type {
     IAiService,
 } from "./IAiService";
 import { NoopAiService } from "./NoopAiService";
+import type {
+    AssistantHistoryMessage,
+    ChatAssistantOptions,
+    IChatAssistantService,
+} from "@/features/assistant/IChatAssistantService";
 import type {
     LocalAiProgress,
     LocalAiRequest,
@@ -46,10 +51,12 @@ export type DraftResult = {
 };
 
 type Pending = {
-    resolve: (result: DraftResult) => void;
+    resolve: (result: DraftResult | string) => void;
     reject: (error: Error) => void;
     onProgress?: (progress: LocalAiProgress) => void;
     timer: ReturnType<typeof setTimeout> | undefined;
+    signal?: AbortSignal;
+    onAbort?: () => void;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,6 +72,8 @@ function isLocalAiResponse(value: unknown): value is LocalAiResponse {
             return isRecord(value.progress);
         case "result":
             return isRecord(value.draft);
+        case "chat-result":
+            return typeof value.text === "string";
         case "error":
             return typeof value.message === "string";
         case "cancelled":
@@ -74,7 +83,7 @@ function isLocalAiResponse(value: unknown): value is LocalAiResponse {
     }
 }
 
-export class LocalAiService implements IAiService {
+export class LocalAiService implements IAiService, IChatAssistantService {
     private readonly fallback = new NoopAiService();
     private worker: Worker | undefined;
     private nextRequestId = 1;
@@ -134,7 +143,13 @@ export class LocalAiService implements IAiService {
             }, timeoutMs);
 
             this.pending.set(id, {
-                resolve,
+                resolve: (result) => {
+                    if (typeof result === "string") {
+                        reject(new Error("The local AI worker returned the wrong response type."));
+                    } else {
+                        resolve(result);
+                    }
+                },
                 reject,
                 onProgress,
                 timer,
@@ -148,6 +163,73 @@ export class LocalAiService implements IAiService {
                 reject(
                     error instanceof Error ? error : new Error(String(error))
                 );
+            }
+        });
+    }
+
+    chat(
+        prompt: string,
+        context: string,
+        history: AssistantHistoryMessage[] = [],
+        options?: ChatAssistantOptions
+    ): Promise<string> {
+        if (!prompt.trim()) {
+            return Promise.reject(new Error("Ask a question to start a conversation."));
+        }
+        if (options?.signal?.aborted) {
+            return Promise.reject(new Error("Assistant request cancelled."));
+        }
+
+        const id = this.nextRequestId++;
+        const worker = this.getWorker();
+        const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+        const request: LocalAiRequest = {
+            type: "chat",
+            id,
+            prompt,
+            context,
+            history: history.slice(-6),
+            ...(options?.modelId ? { modelId: options.modelId } : {}),
+        };
+
+        return new Promise<string>((resolve, reject) => {
+            const timer = setTimeout(() => {
+                this.pending.delete(id);
+                options?.signal?.removeEventListener("abort", onAbort);
+                worker.postMessage({ type: "cancel", id } satisfies LocalAiRequest);
+                reject(new Error("The local assistant took too long to respond. Try again."));
+            }, timeoutMs);
+
+            const onAbort = () => {
+                const pending = this.pending.get(id);
+                if (!pending) return;
+                this.settle(id, pending);
+                worker.postMessage({ type: "cancel", id } satisfies LocalAiRequest);
+                reject(new Error("Assistant request cancelled."));
+            };
+
+            this.pending.set(id, {
+                resolve: (result) => {
+                    if (typeof result !== "string") {
+                        reject(new Error("The local AI worker returned the wrong response type."));
+                    } else {
+                        resolve(result);
+                    }
+                },
+                reject,
+                onProgress: options?.onProgress,
+                timer,
+                signal: options?.signal,
+                onAbort,
+            });
+            options?.signal?.addEventListener("abort", onAbort, { once: true });
+
+            try {
+                worker.postMessage(request);
+            } catch (error) {
+                const pending = this.pending.get(id);
+                if (pending) this.settle(id, pending);
+                reject(error instanceof Error ? error : new Error(String(error)));
             }
         });
     }
@@ -173,7 +255,7 @@ export class LocalAiService implements IAiService {
             // Cancel all pending from the caller's perspective.
             for (const [pendingId, pending] of this.pending) {
                 this.pending.delete(pendingId);
-                if (pending.timer) clearTimeout(pending.timer);
+                this.clearPending(pending);
                 pending.reject(new Error("Draft request cancelled."));
             }
             worker.postMessage({ type: "cancel" } satisfies LocalAiRequest);
@@ -183,7 +265,7 @@ export class LocalAiService implements IAiService {
         const pending = this.pending.get(id);
         if (pending) {
             this.pending.delete(id);
-            if (pending.timer) clearTimeout(pending.timer);
+            this.clearPending(pending);
             pending.reject(new Error("Draft request cancelled."));
         }
         worker.postMessage({ type: "cancel", id } satisfies LocalAiRequest);
@@ -276,6 +358,11 @@ export class LocalAiService implements IAiService {
                 });
                 break;
             }
+            case "chat-result": {
+                this.settle(value.id, pending);
+                pending.resolve(value.text);
+                break;
+            }
             case "cancelled": {
                 this.settle(value.id, pending);
                 pending.reject(new Error("Draft request cancelled."));
@@ -293,13 +380,20 @@ export class LocalAiService implements IAiService {
 
     private settle(id: number, pending: Pending): void {
         this.pending.delete(id);
+        this.clearPending(pending);
+    }
+
+    private clearPending(pending: Pending): void {
         if (pending.timer) clearTimeout(pending.timer);
+        if (pending.signal && pending.onAbort) {
+            pending.signal.removeEventListener("abort", pending.onAbort);
+        }
     }
 
     private failAll(error: Error): void {
         for (const [id, pending] of this.pending) {
             this.pending.delete(id);
-            if (pending.timer) clearTimeout(pending.timer);
+            this.clearPending(pending);
             pending.reject(error);
         }
     }

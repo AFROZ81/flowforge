@@ -8,7 +8,6 @@ import {
     Loader2,
     Mail,
     Pencil,
-    RefreshCw,
     Search,
     Send,
     ShieldCheck,
@@ -20,6 +19,7 @@ import {
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { EmptyStateCard } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -431,7 +431,7 @@ export default function MembersSettings({ isAdmin: isAdminOverride }: Props = {}
                             void workload.refetch();
                         }}
                     >
-                        <RefreshCw />
+                        <RefreshIcon />
                         Retry
                     </Button>
                 }
@@ -739,7 +739,7 @@ export default function MembersSettings({ isAdmin: isAdminOverride }: Props = {}
                         size="sm"
                         onClick={() => void invitations.refetch()}
                     >
-                        <RefreshCw />
+                        <RefreshIcon />
                         Retry
                     </Button>
                 </div>
