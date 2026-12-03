@@ -17,7 +17,6 @@ import DataSection from "@/components/ui/data-section";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState, ErrorStateBlock } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PageHeader } from "@/components/ui/page-header";
 import FigureStrip from "@/components/ui/figure-strip";
@@ -452,7 +451,6 @@ export default function AuditLogsPage() {
         isPending: statisticsPending,
         isError: statisticsError,
         error: statisticsErrorValue,
-        refetch: refetchStatistics,
     } = useQuery({
         queryKey: ["audit-logs", organizationId, "statistics"],
         queryFn: auditLogsService.getAuditLogStatistics,
@@ -464,7 +462,6 @@ export default function AuditLogsPage() {
         isFetching,
         isError,
         error,
-        refetch,
     } = useQuery({
         queryKey: ["audit-logs", organizationId, filters],
         queryFn: () => auditLogsService.getAuditLogs(filters),
@@ -497,21 +494,6 @@ export default function AuditLogsPage() {
                 <PageHeader
                     eyebrow="Workspace administration"
                     title="Audit log"
-                    actions={
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                void refetch();
-                                void refetchStatistics();
-                            }}
-                            disabled={isFetching || statisticsPending}
-                        >
-                            <RefreshIcon
-                                isSpinning={isFetching || statisticsPending}
-                            />
-                        </Button>
-                    }
                 />
 
                 {statisticsError ? (
@@ -519,16 +501,6 @@ export default function AuditLogsPage() {
                         error={statisticsErrorValue}
                         title="Audit statistics are unavailable"
                         description="The event list is still available. Try refreshing the summary."
-                        action={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void refetchStatistics()}
-                            >
-                                Retry summary
-                            </Button>
-                        }
                     />
                 ) : null}
 
@@ -676,16 +648,6 @@ export default function AuditLogsPage() {
                         error={error}
                         title="We couldn't load the audit log"
                         description="Try again in a moment. If the problem continues, contact your workspace administrator."
-                        action={
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => void refetch()}
-                            >
-                                <RefreshIcon />
-                                Retry
-                            </Button>
-                        }
                     />
                 ) : (
                     <DataSection

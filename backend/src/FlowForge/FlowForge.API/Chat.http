@@ -1,0 +1,12 @@
+@apiBaseUrl = http://localhost:5045/api
+@bearerToken = replace-with-a-valid-jwt
+@roomId = replace-with-organization-guid
+@lastReadMessageId = replace-with-message-guid
+
+### Get unread chat boundary
+GET {{apiBaseUrl}}/Chat/{{roomId}}/unread?roomType=organization
+Authorization: Bearer {{bearerToken}}
+
+### Mark chat as read through the latest visible message
+PUT {{apiBaseUrl}}/Chat/{{roomId}}/read?roomType=organization&lastReadMessageId={{lastReadMessageId}}
+Authorization: Bearer {{bearerToken}}

@@ -26,7 +26,6 @@ import {
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { EmptyStateCard } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -982,7 +981,6 @@ const ReportsPage = () => {
     const {
         data,
         isPending,
-        isFetching,
         error: loadError,
         refetch,
     } = useQuery(reportQueryOptions(report, days));
@@ -1063,19 +1061,6 @@ const ReportsPage = () => {
                 title="Reports"
                 actions={
                     <>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            onClick={() => void refetch()}
-                            disabled={isFetching}
-                        >
-                            {isFetching ? (
-                                <Loader2 className="animate-spin" />
-                                ) : (
-                                    <RefreshIcon />
-                                )}
-                        </Button>
                         {/* The backend exposes a single export, so name its report. */}
                         <Button
                             type="button"

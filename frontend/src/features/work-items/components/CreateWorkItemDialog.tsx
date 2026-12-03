@@ -298,10 +298,6 @@ export default function CreateWorkItemDialog({
                     open={aiDraftOpen}
                     onOpenChange={setAiDraftOpen}
                     onDraft={applyAiDraft}
-                    context={{
-                        boardId,
-                        existingTitles,
-                    }}
                 />
             )}
         </Dialog>

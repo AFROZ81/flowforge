@@ -19,7 +19,6 @@ import {
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { EmptyStateCard } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -421,20 +420,6 @@ export default function MembersSettings({ isAdmin: isAdminOverride }: Props = {}
                 error={membersQuery.error}
                 title="The roster could not be loaded"
                 description="Please try again. Your workspace data is safe."
-                action={
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            void membersQuery.refetch();
-                            void workload.refetch();
-                        }}
-                    >
-                        <RefreshIcon />
-                        Retry
-                    </Button>
-                }
             />
         );
     }
@@ -733,15 +718,6 @@ export default function MembersSettings({ isAdmin: isAdminOverride }: Props = {}
                     <span className="min-w-0 flex-1">
                         Pending invitations could not be loaded. Existing invitations may not appear below.
                     </span>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void invitations.refetch()}
-                    >
-                        <RefreshIcon />
-                        Retry
-                    </Button>
                 </div>
             ) : null}
 

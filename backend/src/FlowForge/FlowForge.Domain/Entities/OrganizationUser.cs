@@ -20,7 +20,17 @@ public sealed class OrganizationUser : EntityBase
 
     public int TokenVersion { get; set; }
 
+    public DateTime? ChatLastReadAt { get; private set; }
+
     public byte[] RowVersion { get; set; } = [];
+
+    public void MarkChatAsRead(DateTime readThrough)
+    {
+        if (ChatLastReadAt is null || readThrough > ChatLastReadAt.Value)
+        {
+            ChatLastReadAt = readThrough;
+        }
+    }
 
     public void ChangeRole(UserRole newRole, Guid updatedBy)
     {

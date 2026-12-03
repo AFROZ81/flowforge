@@ -40,6 +40,8 @@ public interface IApplicationDbContext
 
     DbSet<OrganizationInvitation> OrganizationInvitations { get; }
 
+    DbSet<ChatMessage> ChatMessages { get; }
+
     Task<List<OrganizationUserLookup>> GetOrganizationUsersAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

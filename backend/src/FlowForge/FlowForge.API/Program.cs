@@ -18,6 +18,7 @@ using FlowForge.Application.Services.BackgroundJobs;
 using FlowForge.Application.Services.AuditLogs;
 using FlowForge.Infrastructure.Services.AuditLogs;
 using FlowForge.Application.Interfaces;
+using FlowForge.Application.Services.Chat;
 
 using System.Text.Json.Serialization;
 
@@ -182,6 +183,13 @@ builder.Services.AddHostedService<WebhookDispatcher>();
 
 
 // ============================================================
+// CHAT SERVICES
+// ============================================================
+
+builder.Services.AddScoped<IChatService, ChatService>();
+
+
+// ============================================================
 // DOMAIN EVENT DISPATCHER
 // ============================================================
 
@@ -302,8 +310,14 @@ builder.Services
                                 accessToken
                             )
                             &&
-                            path.StartsWithSegments(
-                                "/hubs/notifications"
+                            (
+                                path.StartsWithSegments(
+                                    "/hubs/notifications"
+                                )
+                                ||
+                                path.StartsWithSegments(
+                                    "/hubs/chat"
+                                )
                             )
                         )
                         {
@@ -1064,6 +1078,10 @@ app.MapControllers();
 
 app.MapHub<NotificationHub>(
     "/hubs/notifications"
+);
+
+app.MapHub<ChatHub>(
+    "/hubs/chat"
 );
 
 

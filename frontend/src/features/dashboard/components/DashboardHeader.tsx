@@ -1,16 +1,10 @@
-import { Loader2 } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
 import { useAuthStore } from "@/stores/auth.store";
 import { getIstHour, IST_TIME_ZONE, parseApiDate } from "@/lib/datetime";
 
 type Props = {
     /** When the snapshot was built, or null while there is nothing to stamp. */
     generatedAtUtc: string | null;
-    isFetching: boolean;
-    onRefresh: () => void;
 };
 
 function partOfDay(hour: number): string {
@@ -54,8 +48,6 @@ function fullDate(date: Date): string {
  */
 export default function DashboardHeader({
     generatedAtUtc,
-    isFetching,
-    onRefresh,
 }: Props) {
     const fullName = useAuthStore((state) => state.user?.fullName?.trim());
     const firstName = fullName ? fullName.split(/\s+/)[0] : "there";
@@ -67,21 +59,6 @@ export default function DashboardHeader({
             eyebrow={fullDate(now)}
             title={`${partOfDay(getIstHour(now) ?? 0)}, ${firstName}`}
             description={generatedAtUtc ? `Updated ${clockTime(generatedAtUtc)}` : "Loading snapshot"}
-            actions={
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onRefresh}
-                    disabled={isFetching}
-                >
-                    {isFetching ? (
-                        <Loader2 className="animate-spin" />
-                    ) : (
-                        <RefreshIcon />
-                    )}
-                </Button>
-            }
         />
     );
 }

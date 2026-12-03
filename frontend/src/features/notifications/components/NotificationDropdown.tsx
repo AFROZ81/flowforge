@@ -1,13 +1,14 @@
 import { useId } from "react";
+import { cn } from "@/lib/utils";
 import {
     Bell,
     CheckCheck,
+    RefreshCw,
 } from "lucide-react";
 
 import NotificationItem from "./NotificationItem";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
 import {
     PopoverContent,
     PopoverDescription,
@@ -113,7 +114,9 @@ export default function NotificationDropdown({
                         disabled={isRefreshing}
                         onClick={onRefresh}
                     >
-                        <RefreshIcon isSpinning={isRefreshing} />
+                        <RefreshCw
+                            className={cn(isRefreshing && "animate-spin")}
+                        />
                     </Button>
 
                 </div>

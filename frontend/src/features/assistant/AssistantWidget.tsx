@@ -277,7 +277,7 @@ function AssistantPanel({ modelId }: { modelId: string }) {
                             bg-gradient-to-br from-primary to-primary-hover
                             text-primary-foreground shadow-xl shadow-primary/25
                             ring-1 ring-white/25 transition duration-200
-                            hover:-translate-y-0.5 hover:shadow-2xl hover:shadow-primary/35
+                            hover:shadow-2xl hover:shadow-primary/35
                             active:translate-y-0 motion-reduce:transition-none
                             sm:right-6 sm:bottom-6
                         "
@@ -293,10 +293,6 @@ function AssistantPanel({ modelId }: { modelId: string }) {
                 <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full border-2 border-card bg-primary text-[7px] font-bold leading-none text-primary-foreground shadow-sm">
                     AI
                 </span>
-                <span
-                    aria-hidden="true"
-                    className="absolute right-[5px] bottom-[5px] size-1.5 rounded-full border border-primary bg-success"
-                />
             </PopoverTrigger>
 
             <PopoverContent

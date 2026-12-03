@@ -64,6 +64,8 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser, Id
 
     public DbSet<OrganizationInvitation> OrganizationInvitations => Set<OrganizationInvitation>();
 
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -115,6 +117,27 @@ public sealed class ApplicationDbContext : IdentityDbContext<ApplicationUser, Id
         modelBuilder.Entity<WebhookSubscription>()
             .Property(w => w.EventTypes)
             .HasMaxLength(1000);
+
+        modelBuilder.Entity<ChatMessage>()
+            .HasKey(c => c.Id);
+
+        modelBuilder.Entity<ChatMessage>()
+            .HasIndex(c => new { c.RoomId, c.RoomType, c.CreatedAt });
+
+        modelBuilder.Entity<ChatMessage>()
+            .HasIndex(c => c.SenderId);
+
+        modelBuilder.Entity<ChatMessage>()
+            .Property(c => c.Content)
+            .HasMaxLength(4000);
+
+        modelBuilder.Entity<ChatMessage>()
+            .Property(c => c.RoomId)
+            .HasMaxLength(256);
+
+        modelBuilder.Entity<ChatMessage>()
+            .Property(c => c.RoomType)
+            .HasMaxLength(32);
 
         modelBuilder.Entity<AuditLog>()
             .HasKey(a => a.Id);

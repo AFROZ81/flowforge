@@ -6,7 +6,6 @@ import {
 
 import {
     CircleAlert,
-    Loader2,
     Trash2,
     Check,
     Bell,
@@ -17,13 +16,10 @@ import {
 } from "../hooks/useNotifications";
 
 import {
-    Button,
-} from "@/components/ui/button";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
-
-import {
     EmptyStateCard,
 } from "@/components/ui/empty-state";
+
+import { Button } from "@/components/ui/button";
 
 import {
     PageHeader,
@@ -74,7 +70,6 @@ const NotificationsPage = () => {
         notifications,
         unreadCount,
         isLoading,
-        isRefreshing,
         error,
         refresh,
         markAsRead,
@@ -170,23 +165,6 @@ const NotificationsPage = () => {
                 title="Notifications"
                 actions={
                     <>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="lg"
-                            onClick={() => void refresh()}
-                            disabled={isRefreshing}
-                        >
-                            {isRefreshing ? (
-                                <Loader2
-                                    className="animate-spin"
-                                />
-                            ) : (
-                                <RefreshIcon />
-                            )}
-                            Refresh
-                        </Button>
-
                         {unreadCount > 0 && (
                             <Button
                                 type="button"
@@ -338,21 +316,6 @@ const NotificationsPage = () => {
                                 Read
                             </h2>
 
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => void refresh()}
-                                disabled={isRefreshing}
-                            >
-                                {isRefreshing ? (
-                                    <Loader2
-                                        className="animate-spin"
-                                    />
-                                ) : (
-                                    <RefreshIcon />
-                                )}
-                            </Button>
                         </div>
 
                         <ul>

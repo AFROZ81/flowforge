@@ -8,18 +8,15 @@ import {
 
 import {
     useAiFlag,
-    useAiModelId,
 } from "./useAiStore";
 import {
     defaultAiService,
 } from "./LocalAiService";
 import type {
-    AiContext,
     AiDraft,
 } from "./IAiService";
 import type {
     GenerationStage,
-    LocalAiProgress,
 } from "./localAiProtocol";
 
 import {
@@ -48,16 +45,11 @@ import {
     Loader2,
     ShieldCheck,
 } from "lucide-react";
-import { RefreshIcon } from "@/components/ui/refresh-icon";
-import {
-    toast,
-} from "@/lib/toast";
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onDraft: (draft: Partial<AiDraft> & { labels: string[] }) => void;
-    context?: AiContext;
 };
 
 type UiStage = {
@@ -83,19 +75,17 @@ export function AIDraftDialog({
     open,
     onOpenChange,
     onDraft,
-    context,
 }: Props) {
     const draftWithAiEnabled = useAiFlag("draftWithAi");
     const labelSuggestionsEnabled = useAiFlag("labelSuggestions");
     const effortEstimationEnabled = useAiFlag("effortEstimation");
     const priorityRecommendationEnabled = useAiFlag("priorityRecommendation");
-    const modelId = useAiModelId();
 
     const [prompt, setPrompt] = useState("");
     const [draft, setDraft] = useState<AiDraft | null>(null);
     const [busy, setBusy] = useState(false);
     const [stage, setStage] = useState<GenerationStage>("preparing");
-    const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+    const [downloadProgress] = useState<number | null>(null);
     const [usedFallback, setUsedFallback] = useState(false);
     const [fallbackTimedOut, setFallbackTimedOut] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -108,62 +98,6 @@ export function AIDraftDialog({
             inFlight.current = false;
         }
     }, [open]);
-
-    const handleProgress = useCallback((progress: LocalAiProgress) => {
-        setStage(progress.stage);
-        if (typeof progress.progress === "number") {
-            setDownloadProgress(progress.progress);
-        }
-    }, []);
-
-    const generate = useCallback(async () => {
-        if (!prompt.trim() || inFlight.current) return;
-        inFlight.current = true;
-
-        setError(null);
-        setDraft(null);
-        setUsedFallback(false); setFallbackTimedOut(false);
-        setDownloadProgress(null);
-        setBusy(true);
-        setStage("preparing");
-
-        try {
-            const result = await defaultAiService.draftDetailed(
-                prompt,
-                context,
-                handleProgress,
-                { modelId }
-            );
-            setDraft(result.draft);
-            setUsedFallback(result.fallback);
-            setFallbackTimedOut(result.meta?.fallbackReason === "timeout");
-            setStage("ready");
-            if (result.fallback) {
-                const timedOut = result.meta?.fallbackReason === "timeout";
-                toast.info("Draft created with the built-in assistant", {
-                    description: timedOut
-                        ? "Draft prepared using the built-in assistant because local AI generation took too long. You can edit it below."
-                        : "The on-device model was unavailable, so a simpler draft was generated. You can edit it below.",
-                });
-            } else {
-                toast.success("AI draft generated", {
-                    description:
-                        "Review the suggested title, description, and labels.",
-                });
-            }
-        } catch (generationError) {
-            const message =
-                generationError instanceof Error
-                    ? generationError.message
-                    : "An unexpected error occurred.";
-            setError(message);
-            setStage("failed");
-            toast.error("AI draft generation failed", { description: message });
-        } finally {
-            inFlight.current = false;
-            setBusy(false);
-        }
-    }, [prompt, context, handleProgress, modelId]);
 
     const cancel = useCallback(() => {
         if (inFlight.current) {
@@ -263,25 +197,6 @@ export function AIDraftDialog({
                             />
                         )}
                     </FormField>
-
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={generate}
-                        disabled={busy || !prompt.trim()}
-                        className="mt-5 shrink-0"
-                        aria-label={draft ? "Regenerate draft" : "Generate draft"}
-                        title={draft ? "Regenerate draft" : "Generate draft"}
-                    >
-                        {busy ? (
-                            <Loader2 className="size-4 animate-spin" />
-                        ) : draft ? (
-                            <RefreshIcon size={4} />
-                        ) : (
-                            <Sparkles className="size-4" />
-                        )}
-                    </Button>
                 </div>
 
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -484,7 +399,6 @@ export function AIDraftDialog({
                     >
                         {busy ? (
                             <span className="flex items-center gap-2">
-                                <RefreshIcon size={4} isSpinning />
                                 Cancel
                             </span>
                         ) : (
