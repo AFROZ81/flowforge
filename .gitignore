@@ -48,6 +48,7 @@ Logs/
 
 # Local planning notes and generated demo data
 Essentials/
+/docs/
 tools/seed/seed-state.json
 tools/seed/backdate.sql
 backend/src/FlowForge/production-migrations.sql
